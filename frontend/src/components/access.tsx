@@ -41,7 +41,8 @@ export function AreaTile({ item, admin = false, action }: { item: CardArea; admi
       </div>
 
       <ul className="mt-3 space-y-1 text-[13px] text-slate-700">
-        {item.reasons.map((r) => (
+        {/* Petugas Keamanan menerima kartu tanpa alasan medis (reasons tidak dikirim). */}
+        {(item.reasons ?? []).map((r) => (
           <li key={r.code} className="flex gap-2">
             <span className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", m.dot)} />
             <span>

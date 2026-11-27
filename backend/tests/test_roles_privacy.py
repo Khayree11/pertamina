@@ -46,6 +46,11 @@ def test_health_and_security_access_boundaries(client, login):
     forbidden_list_keys = {"bp_today", "mcu", "urgent", "pending_verifications", "fit_to_drive"}
     assert not forbidden_list_keys.intersection(workers[0])
 
+    # Filter berbasis data medis tidak boleh mempersempit hasil untuk security (mencegah kebocoran lewat filter).
+    total = client.get("/api/admin/employees").json()["total"]
+    for query in ("screening=missing", "screening=submitted", "flag=urgent", "flag=pending"):
+        assert client.get(f"/api/admin/employees?{query}").json()["total"] == total, query
+
     worker = next(item for item in workers if item["employee_code"] == "PTM-1001")
     detail = client.get(f"/api/admin/employees/{worker['id']}")
     assert detail.status_code == 200

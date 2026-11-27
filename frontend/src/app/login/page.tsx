@@ -34,7 +34,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const { data: demo } = useSWR<{ enabled: boolean; accounts: DemoAccount[] }>("/api/auth/demo-accounts");
+  const { data: demo, error: demoError } = useSWR<{ enabled: boolean; accounts: DemoAccount[] }>("/api/auth/demo-accounts");
 
   useEffect(() => {
     if (!loading && user) router.replace(homeFor(user));
@@ -166,7 +166,18 @@ export default function LoginPage() {
               </div>
             </div>
           )}
-          {!demo && (
+          {!demo && demoError && (
+            <Alert tone="warning" className="mt-8" title="Server tidak dapat dihubungi">
+              Daftar akun demo dan login belum bisa dipakai. Coba muat ulang beberapa saat lagi.
+              {process.env.NODE_ENV === "development" && (
+                <span className="mt-1 block text-xs">
+                  Pengembangan lokal: pastikan backend berjalan di port 8000 (folder <code>backend</code>:{" "}
+                  <code>.\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000 --reload</code>).
+                </span>
+              )}
+            </Alert>
+          )}
+          {!demo && !demoError && (
             <div className="mt-8 flex justify-center">
               <Spinner />
             </div>

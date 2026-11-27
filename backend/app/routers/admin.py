@@ -368,6 +368,10 @@ def employees(
     user: CurrentUser = Depends(require_staff),
     db: Session = Depends(get_db),
 ):
+    if user.role == ROLE_SECURITY:
+        # Filter berbasis data medis (belum screening, flag tensi kritis, verifikasi MCU/komorbid) akan membocorkan
+        # informasi kesehatan lewat hasil filter, walau kolomnya disembunyikan - abaikan untuk Petugas Keamanan.
+        screening = flag = ""
     now = utcnow()
     config = get_active_rules(db).config
     rows = _employee_rows(db, now, config)

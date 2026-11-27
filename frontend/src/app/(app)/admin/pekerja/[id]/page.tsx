@@ -32,6 +32,7 @@ import {
   th,
 } from "@/components/ui";
 import { api, errorMessage } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import { useMeta } from "@/lib/hooks";
 import { fmtDate, fmtDateTime, fmtTime, initials } from "@/lib/format";
 import type {
@@ -96,10 +97,89 @@ const TRIGGERS: Record<string, string> = {
   OVERRIDE_PRECHECK: "Pra-cek override",
 };
 
+/** Tampilan Petugas Keamanan: identitas, status kartu per area, dan riwayat tap. Tanpa data kesehatan & tanpa aksi admin. */
+function SecurityWorkerView({ data }: { data: Pick<Detail, "employee" | "card" | "access_events"> }) {
+  const e = data.employee;
+  return (
+    <div className="space-y-6">
+      <Link href="/admin/pekerja" className="inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-800">
+        <ArrowLeft className="size-4" /> Daftar status kartu
+      </Link>
+
+      <Card>
+        <CardBody className="flex items-center gap-4 p-5">
+          <div className="grid size-14 shrink-0 place-items-center rounded-2xl bg-brand-700 text-lg font-bold text-white">
+            {initials(e.full_name)}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-xl font-semibold tracking-tight">{e.full_name}</h1>
+              <Badge tone={e.card_active ? "emerald" : "rose"}>{e.card_active ? "Kartu aktif" : "Kartu nonaktif"}</Badge>
+            </div>
+            <p className="mt-0.5 text-sm text-slate-500">
+              <span className="font-mono">{e.employee_code}</span> · {e.position} · {e.unit} · {e.work_location}
+            </p>
+            <p className="text-xs text-slate-400">
+              Kartu <span className="font-mono">{e.card_number}</span>
+            </p>
+          </div>
+        </CardBody>
+      </Card>
+
+      <Alert tone="neutral">
+        Sebagai Petugas Keamanan, Anda hanya melihat status kartu dan riwayat tap. Alasan medis, tensi, MCU, dan komorbid hanya
+        dapat dilihat petugas kesehatan dan admin K3.
+      </Alert>
+
+      <section>
+        <h2 className="mb-3 text-lg font-semibold tracking-tight">Status kartu per area</h2>
+        <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
+          {data.card.map((c) => (
+            <AreaTile key={c.area.code} item={c} />
+          ))}
+        </div>
+      </section>
+
+      <Card>
+        <CardHeader title="Riwayat tap kartu" subtitle="20 tap terakhir di pintu area" icon={<CreditCard className="size-5" />} />
+        {data.access_events.length ? (
+          <Table>
+            <thead className="bg-slate-50">
+              <tr>
+                <th className={th}>Waktu</th>
+                <th className={th}>Ruangan</th>
+                <th className={th}>Hasil</th>
+                <th className={th}>Keterangan</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {data.access_events.map((ev) => (
+                <tr key={ev.id}>
+                  <td className={cn(td, "whitespace-nowrap")}>{fmtDateTime(ev.created_at)}</td>
+                  <td className={td}>{ev.room_name ?? ev.room_code}</td>
+                  <td className={td}>
+                    <TapBadge result={ev.result} />
+                  </td>
+                  <td className={cn(td, "text-slate-500")}>{ev.message}</td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        ) : (
+          <CardBody>
+            <EmptyState title="Belum ada tap kartu" />
+          </CardBody>
+        )}
+      </Card>
+    </div>
+  );
+}
+
 export default function WorkerDetailPage() {
   const params = useParams<{ id: string }>();
   const id = params.id;
   const toast = useToast();
+  const { user } = useAuth();
   const { mutate: gmutate } = useSWRConfig();
   const { data: meta } = useMeta();
   const { data, mutate, error } = useSWR<Detail>(`/api/admin/employees/${id}`);
@@ -117,6 +197,8 @@ export default function WorkerDetailPage() {
 
   if (error) return <Alert tone="danger">{error.message}</Alert>;
   if (!data) return <PageLoader />;
+  // Petugas Keamanan hanya menerima data non-medis dari backend - tampilkan versi baca-saja.
+  if (user?.role === "SECURITY") return <SecurityWorkerView data={data} />;
   const e = data.employee;
   const run = data.latest_run;
   const urgent = run?.flags.includes("URGENT_REVIEW");
